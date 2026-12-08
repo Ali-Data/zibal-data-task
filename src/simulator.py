@@ -13,7 +13,6 @@ def simulate_changes():
     
     while True:
         try:
-            # 1. درج تراکنش PENDING جدید
             m_id = random.randint(1, 2000)
             amount = random.randint(10, 100) * 10000
             cur.execute("""
@@ -26,7 +25,6 @@ def simulate_changes():
             
             time.sleep(2)
             
-            # 2. آپدیت تراکنش به SUCCESS
             cur.execute("""
                 UPDATE core.transactions SET status = 'SUCCESS', updated_at = now() 
                 WHERE transaction_id = %s;
@@ -35,11 +33,9 @@ def simulate_changes():
             
             time.sleep(1)
             
-            # 3. ایجاد یک Hard Delete (برای اثبات قدرت Logical Replication)
             cur.execute("DELETE FROM core.transactions WHERE transaction_id = %s;", (t_id,))
             print(f"Hard Deleted tx {t_id}")
             
-            # 4. تغییر سطح ریسک یک مرچنت تصادفی
             risk = random.choice(['LOW', 'MEDIUM', 'HIGH'])
             cur.execute("UPDATE core.merchants SET risk_level = %s, updated_at = now() WHERE merchant_id = %s;", (risk, m_id))
             print(f"Updated Merchant {m_id} risk to {risk}")
