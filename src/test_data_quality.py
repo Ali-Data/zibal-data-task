@@ -12,7 +12,6 @@ def run_data_quality_tests():
     cur_src = conn_src.cursor()
     cur_tgt = conn_tgt.cursor()
 
-    # 1. تست یکپارچگی (Reconciliation): مقایسه مجموع مبلغ و تعداد تراکنش‌های موفق
     cur_src.execute("SELECT count(*), sum(amount) FROM core.transactions WHERE status = 'SUCCESS';")
     src_count, src_sum = cur_src.fetchone()
 
@@ -28,7 +27,6 @@ def run_data_quality_tests():
     else:
         print("❌ FAIL: Data mismatch detected!")
 
-    # 2. تست مقادیر مجاز (Data Validation) برای کانال‌های پرداخت
     cur_tgt.execute("SELECT DISTINCT channel FROM analytics.fact_transactions;")
     channels = [row[0] for row in cur_tgt.fetchall()]
     valid_channels = {'POS', 'IPG', 'QR'}

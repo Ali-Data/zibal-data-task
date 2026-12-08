@@ -1,6 +1,5 @@
 import psycopg2
 
-# پورت 5433 مربوط به دیتابیس Target است که در docker-compose تعریف کردیم
 TARGET_DSN = "postgresql://postgres:secretpassword@localhost:5433/target_db"
 
 def init_target_db():
@@ -9,25 +8,21 @@ def init_target_db():
     conn.autocommit = True
     cur = conn.cursor()
 
-    print("Creating analytics schema and tables...")
+    print("Creating analytics schema, Silver (Dim/Fact), and Gold (Mart) tables...")
     cur.execute("""
         CREATE SCHEMA IF NOT EXISTS analytics;
 
-        -- جدول بُعد پذیرندگان (Dim Merchants)
-        -- نگهداری آخرین وضعیت پذیرنده با داده‌های حساسِ ماسک‌شده
         CREATE TABLE IF NOT EXISTS analytics.dim_merchants (
             merchant_id BIGINT PRIMARY KEY,
             name TEXT,
             mcc VARCHAR(4),
             province TEXT,
             risk_level TEXT,
-            owner_national_id VARCHAR(255), -- طول بیشتر برای ذخیره حالت هش/ماسک شده
+            owner_national_id VARCHAR(255),
             owner_mobile VARCHAR(255),
             updated_at TIMESTAMPTZ
         );
 
-        -- جدول فکت تراکنش‌ها (Fact Transactions)
-        -- دنرمالایز شده برای حفظ تاریخچه (دارای فیلد استان و سطح ریسک در لحظه ثبت)
         CREATE TABLE IF NOT EXISTS analytics.fact_transactions (
             transaction_id BIGINT PRIMARY KEY,
             merchant_id BIGINT,
@@ -36,19 +31,49 @@ def init_target_db():
             amount BIGINT,
             fee_amount BIGINT,
             status TEXT,
-            merchant_province TEXT,     
-            merchant_risk_level TEXT,  
+            merchant_province TEXT,
+            merchant_risk_level TEXT,
             created_at TIMESTAMPTZ,
             updated_at TIMESTAMPTZ
         );
 
-        --Creating essential indexes to optimize Metabase speed
         CREATE INDEX IF NOT EXISTS idx_fact_tx_created_at ON analytics.fact_transactions(created_at);
         CREATE INDEX IF NOT EXISTS idx_fact_tx_status ON analytics.fact_transactions(status);
         CREATE INDEX IF NOT EXISTS idx_fact_tx_merchant_id ON analytics.fact_transactions(merchant_id);
+
+        CREATE TABLE IF NOT EXISTS analytics.mart_daily_kpi (
+            tx_date DATE NOT NULL,
+            channel TEXT NOT NULL,
+            merchant_province TEXT NOT NULL,
+            merchant_risk_level TEXT NOT NULL,
+            total_tx_count BIGINT NOT NULL DEFAULT 0,
+            success_tx_count BIGINT NOT NULL DEFAULT 0,
+            success_amount BIGINT NOT NULL DEFAULT 0,
+            total_fee_amount BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (tx_date, channel, merchant_province, merchant_risk_level)
+        );
+
+        CREATE TABLE IF NOT EXISTS analytics.mart_monthly_merchant (
+            tx_month DATE NOT NULL,
+            merchant_id BIGINT NOT NULL,
+            channel TEXT NOT NULL,
+            merchant_province TEXT NOT NULL,
+            success_tx_count BIGINT NOT NULL DEFAULT 0,
+            success_amount BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (tx_month, merchant_id, channel, merchant_province)
+        );
+
+        CREATE TABLE IF NOT EXISTS analytics.mart_daily_mcc_fee (
+            tx_date DATE NOT NULL,
+            channel TEXT NOT NULL,
+            merchant_province TEXT NOT NULL,
+            mcc VARCHAR(4) NOT NULL,
+            total_fee_amount BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (tx_date, channel, merchant_province, mcc)
+        );
     """)
 
-    print("Target Database initialized for analytics successfully!")
+    print("Target Database initialized successfully!")
     cur.close()
     conn.close()
 
